@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Apple ID Hunter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        /* --- ЗАСТАВКА --- */
+        #splash {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: linear-gradient(135deg, #0f0c29, #302b63);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s;
+        }
+
+        #splash h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(0,122,255,0.8);
+        }
+
+        #splash p {
+            color: #aaa;
+            margin-bottom: 30px;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        #startBtn {
+            padding: 15px 50px;
+            font-size: 1.2em;
+            background: linear-gradient(90deg, #007aff, #5856d6);
+            color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #startBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0,122,255,0.6);
+        }
+
+        /* --- ОСНОВНОЙ ЭКРАН --- */
+        #gameContainer {
+            display: none;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Верхняя панель */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+        }
+
+        .stat-icon {
+            font-size: 1.3em;
+        }
+
+        .level-badge {
+            background: linear-gradient(90deg, #ff6b6b, #ee5a24);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.85em;
+        }
+
+        /* Прогресс-бар */
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #007aff, #5856d6);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+            width: 0%;
+        }
+
+        /* Зона игры */
+        .game-area {
+            position: relative;
+            min-height: 400px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* Скрытые объекты */
+        .hidden-item {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5em;
+            cursor: pointer;
+            transition: all 0.3s;
+            animation: float 3s ease-in-out infinite;
+            user-select: none;
+        }
+
+        .hidden-item:hover {
+            transform: scale(1.2);
+            filter: brightness(1.3);
+        }
+
+        .hidden-item.collected {
+            animation: collect 0.5s forwards;
+            pointer-events: none;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes collect {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Предметы для сбора */
+        .item-email { background: radial-gradient(circle, #007aff, #0055aa); box-shadow: 0 0 15px rgba(0,122,255,0.5); }
+        .item-password { background: radial-gradient(circle, #ff6b6b, #ee5a24); box-shadow: 0 0 15px rgba(255,107,107,0.5); }
+        .item-key { background: radial-gradient(circle, #ffd700, #ff8c00); box-shadow: 0 0 15px rgba(255,215,0,0.5); }
+        .item-shield { background: radial-gradient(circle, #2ecc71, #27ae60); box-shadow: 0 0 15px rgba(46,204,113,0.5); }
+        .item-bug { background: radial-gradient(circle, #9b59b6, #8e44ad); box-shadow: 0 0 15px rgba(155,89,182,0.5); }
+
+        /* Мини-задачи */
+        .mini-game {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .mini-game h3 {
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .code-input {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+
+        .code-input input {
+            width: 50px;
+            height: 50px;
+            text-align: center;
+            font-size: 1.5em;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            outline: none;
+        }
+
+        .code-input input:focus {
+            border-color: #007aff;
+            box-shadow: 0 0 10px rgba(0,122,255,0.3);
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, #007aff, #5856d6);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .btn-action:hover {
+            transform: scale(1.02);
+        }
+
+        .btn-action:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Лог событий */
+        .event-log {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 15px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 0.85em;
+            font-family: monospace;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            animation: fadeIn 0.3s;
+        }
+
+        .log-entry.success { color: #2ecc71; }
+        .log-entry.fail { color: #e74c3c; }
+        .log-entry.info { color: #3498db; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        /* Модальное окно */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 500;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 400px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+            animation: modalIn 0.3s;
+        }
+
+        @keyframes modalIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h2 {
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .modal p {
+            color: #aaa;
+            margin-bottom: 20px;
+        }
+
+        /* Инвентарь */
+        .inventory {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .inv-item {
+            width: 45px;
+            height: 45px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2em;
+            animation: invAppear 0.3s;
+        }
+
+        @keyframes invAppear {
+            from { transform: scale(0); }
+            to { transform: scale(1); }
+        }
+
+        /* Частицы */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            border-radius: 50%;
+            animation: particleFade 1s forwards;
+        }
+
+        @keyframes particleFade {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0) translateY(-50px); }
+        }
+
+        /* Адаптивность */
+        @media (max-width: 480px) {
+            #splash h1 { font-size: 1.8em; }
+            .game-area { min-height: 300px; }
+            .hidden-item { width: 40px; height: 40px; font-size: 1.2em; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ЗАСТАВКА -->
+<div id="splash">
+    <h1>🔐 Apple ID Hunter</h1>
+    <p>Собери все данные, взломай систему и стань хакером!</p>
+    <button id="startBtn" onclick="startGame()">▶ Начать игру</button>
+</div>
+
+<!-- ОСНОВНАЯ ИГРА -->
+<div id="gameContainer">
+    <!-- Верхняя панель -->
+    <div class="top-bar">
+        <div class="stat">
+            <span class="stat-icon">⭐</span>
+            <span id="scoreDisplay">0</span>
+        </div>
+        <div class="level-badge" id="levelBadge">Уровень 1</div>
+        <div class="stat">
+            <span class="stat-icon">🎯</span>
+            <span id="itemsCount">0/5</span>
+        </div>
+    </div>
+
+    <!-- Прогресс -->
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <!-- Инвентарь -->
+    <div class="inventory" id="inventory"></div>
+
+    <!-- Игровая зона -->
+    <div class="game-area" id="gameArea"></div>
+
+    <!-- Мини-игра -->
+    <div class="mini-game" id="miniGame" style="display:none;">
+        <h3 id="miniGameTitle">🔑 Введи код доступа</h3>
+        <p id="miniGameDesc" style="color:#aaa; margin-bottom:15px;"></p>
+        <div class="code-input" id="codeInputContainer"></div>
+        <button class="btn-action" id="miniGameBtn" onclick="checkMiniGame()">Проверить</button>
+    </div>
+
+    <!-- Лог событий -->
+    <div class="event-log" id="eventLog">
+        <div class="log-entry info">🚀 Добро пожаловать в Apple ID Hunter!</div>
+    </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО -->
+<div class="modal" id="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle">🎉 Уровень пройден!</h2>
+        <p id="modalText">Отличная работа!</p>
+        <button class="btn-action" onclick="closeModal()">Продолжить</button>
+    </div>
+</div>
+
+<script>
+// === ИГРОВЫЕ ДАННЫЕ ===
+const GAME_DATA = {
+    levels: [
+        {
+            name: "Уровень 1: Разведка",
+            description: "Найди скрытые элементы на странице!",
+            items: [
+                { type: "email", emoji: "📧", x: 15, y: 20 },
+                { type: "password", emoji: "🔑", x: 70, y: 30 },
+                { type: "key", emoji: "🗝️", x: 40, y: 60 },
+                { type: "shield", emoji: "🛡️", x: 80, y: 70 },
+                { type: "bug", emoji: "🐛", x: 25, y: 80 }
+            ],
+            miniGame: null
+        },
+        {
+            name: "Уровень 2: Код доступа",
+            description: "Введи правильный код из 4 цифр!",
+            items: [
+                { type: "email", emoji: "📧", x: 20, y: 15 },
+                { type: "password", emoji: "🔑", x: 65, y: 50 },
+                { type: "key", emoji: "🗝️", x: 50, y: 35 }
+            ],
+            miniGame: {
+                type: "code",
+                code: "4829",
+                title: "🔑 Введи код доступа",
+                desc: "Подсказка: год создания первого iPhone + 9"
+            }
+        },
+        {
+            name: "Уровень 3: Финальный взлом",
+            description: "Собери всё и взломай систему!",
+            items: [
+                { type: "email", emoji: "📧", x: 10, y: 25 },
+                { type: "password", emoji: "🔑", x: 80, y: 20 },
+                { type: "key", emoji: "🗝️", x: 30, y: 55 },
+                { type: "shield", emoji: "🛡️", x: 70, y: 65 },
+                { type: "bug", emoji: "🐛", x: 50, y: 85 }
+            ],
+            miniGame: {
+                type: "code",
+                code: "2007",
+                title: "🔐 Финальный код",
+                desc: "Год выпуска первого iPhone"
+            }
+        }
+    ]
+};
+
+// === СОСТОЯНИЕ ИГРЫ ===
+let currentLevel = 0;
+let score = 0;
+let collectedItems = [];
+let totalItems = 0;
+let gameActive = false;
+
+// === ИНИЦИАЛИЗАЦИЯ ===
+function startGame() {
+    document.getElementById('splash').style.opacity = '0';
+    setTimeout(() => {
+        document.getElementById('splash').style.display = 'none';
+        document.getElementById('gameContainer').style.display = 'block';
+        loadLevel(0);
+    }, 500);
+}
+
+function loadLevel(levelIndex) {
+    currentLevel = levelIndex;
+    const level = GAME_DATA.levels[levelIndex];
+    
+    // Обновляем UI
+    document.getElementById('levelBadge').textContent = level.name;
+    addLog(`📍 ${level.name}: ${level.description}`, 'info');
+    
+    // Очищаем игровую зону
+    const gameArea = document.getElementById('gameArea');
+    gameArea.innerHTML = '';
+    
+    // Создаём скрытые предметы
+    totalItems = level.items.length;
+    updateProgress();
+    
+    level.items.forEach((item, index) => {
+        const el = document.createElement('div');
+        el.className = `hidden-item item-${item.type}`;
+        el.textContent = item.emoji;
+        el.style.left = `${item.x}%`;
+        el.style.top = `${item.y}%`;
+        el.style.animationDelay = `${Math.random() * 2}s`;
+        el.onclick = () => collectItem(el, item, index);
+        gameArea.appendChild(el);
+    });
+    
+    // Показываем мини-игру если есть
+    if (level.miniGame) {
+        showMiniGame(level.miniGame);
+    } else {
+        document.getElementById('miniGame').style.display = 'none';
+    }
+}
+
+function collectItem(element, item, index) {
+    if (element.classList.contains('collected')) return;
+    
+    element.classList.add('collected');
+    
+    // Добавляем в инвентарь
+    collectedItems.push(item);
+    updateInventory();
+    
+    // Начисляем очки
+    const points = item.type === 'key' ? 50 : item.type === 'shield' ? 30 : 20;
+    score += points;
+    updateScore();
+    
+    // Эффект частиц
+    createParticles(element);
+    
+    // Лог
+    const names = {
+        email: 'Email',
+        password: 'Пароль',
+        key: 'Ключ',
+        shield: 'Щит',
+        bug: 'Баг'
+    };
+    addLog(`✅ Собрано: ${names[item.type]} (+${points} очков)`, 'success');
+    
+    // Проверяем завершение уровня
+    checkLevelComplete();
+}
+
+function updateInventory() {
+    const inv = document.getElementById('inventory');
+    inv.innerHTML = '';
+    collectedItems.forEach(item => {
+        const div = document.createElement('div');
+        div.className = `inv-item item-${item.type}`;
+        div.textContent = item.emoji;
+        inv.appendChild(div);
+    });
+}
+
+function updateScore() {
+    document.getElementById('scoreDisplay').textContent = score;
+}
+
+function updateProgress() {
+    const level = GAME_DATA.levels[currentLevel];
+    const collected = document.querySelectorAll('.hidden-item.collected').length;
+    const percent = (collected / level.items.length) * 100;
+    document.getElementById('progressBar').style.width = `${percent}%`;
+    document.getElementById('itemsCount').textContent = `${collected}/${level.items.length}`;
+}
+
+function checkLevelComplete() {
+    const level = GAME_DATA.levels[currentLevel];
+    const collected = document.querySelectorAll('.hidden-item.collected').length;
+    
+    if (collected >= level.items.length) {
+        setTimeout(() => {
+            if (currentLevel < GAME_DATA.levels.length - 1) {
+                showModal('🎉 Уровень пройден!', `Переход к следующему уровню...`);
+                setTimeout(() => {
+                    closeModal();
+                    loadLevel(currentLevel + 1);
+                }, 1500);
+            } else {
+                showModal('🏆 ПОБЕДА!', `Ты собрал все данные!\n\nИтоговый счёт: ${score} очков\n\nТы настоящий хакер!`);
+            }
+        }, 500);
+    }
+}
+
+function showMiniGame(miniGame) {
+    const container = document.getElementById('miniGame');
+    container.style.display = 'block';
+    document.getElementById('miniGameTitle').textContent = miniGame.title;
+    document.getElementById('miniGameDesc').textContent = miniGame.desc;
+    
+    // Создаём поля ввода
+    const inputContainer = document.getElementById('codeInputContainer');
+    inputContainer.innerHTML = '';
+    for (let i = 0; i < miniGame.code.length; i++) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 1;
+        input.dataset.index = i;
+        input.oninput = function() {
+            if (this.value.length === 1 && i < miniGame.code.length - 1) {
+                inputContainer.children[i + 1].focus();
+            }
+        };
+        inputContainer.appendChild(input);
+    }
+    
+    window.currentCode = miniGame.code;
+}
+
+function checkMiniGame() {
+    const inputs = document.querySelectorAll('#codeInputContainer input');
+    let enteredCode = '';
+    inputs.forEach(input => enteredCode += input.value);
+    
+    if (enteredCode === window.currentCode) {
+        addLog('✅ Код верный!', 'success');
+        score += 100;
+        updateScore();
+        document.getElementById('miniGame').style.display = 'none';
+        
+        // Бонусные очки за мини-игру
+        setTimeout(() => {
+            checkLevelComplete();
+        }, 500);
+    } else {
+        addLog('❌ Неверный код!', 'fail');
+        inputs.forEach(input => {
+            input.style.borderColor = '#e74c3c';
+            setTimeout(() => input.style.borderColor = '', 500);
+        });
+    }
+}
+
+function createParticles(element) {
+    const rect = element.getBoundingClientRect();
+    const colors = ['#007aff', '#ff6b6b', '#ffd700', '#2ecc71', '#9b59b6'];
+    
+    for (let i = 0; i < 8; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = `${rect.left + rect.width/2}px`;
+        particle.style.top = `${rect.top + rect.height/2}px`;
+        particle.style.width = Math.random() * 10 + 5 + 'px';
+        particle.style.height = particle.style.width;
+        particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+        particle.style.transform = `translate(${(Math.random()-0.5)*100}px, ${(Math.random()-0.5)*100}px)`;
+        document.body.appendChild(particle);
+        setTimeout(() => particle.remove(), 1000);
+    }
+}
+
+function addLog(message, type = 'info') {
+    const log = document.getElementById('eventLog');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    entry.textContent = message;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+}
+
+function showModal(title, text) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalText').textContent = text;
+    document.getElementById('modal').style.display = 'flex';
+}
+
+function closeModal() {
+    document.getElementById('modal').style.display = 'none';
+}
+
+// Автосохранение каждые 30 секунд
+setInterval(() => {
+    if (gameActive) {
+        localStorage.setItem('appleHunter_save', JSON.stringify({
+            level: currentLevel,
+            score: score,
+            collected: collectedItems
+        }));
+    }
+}, 30000);
+</script>
+
+</body>
+</html>
